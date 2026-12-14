@@ -6,7 +6,12 @@ package:
     - prelude
   test:
     main: Test.Main
-    dependencies: []
+    dependencies:
+      - arrays
+      - foldable-traversable
+      - maybe
+      - test-unit
+      - tuples
 workspace:
   packageSet:
     registry: 82.0.1
