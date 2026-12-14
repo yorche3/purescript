@@ -1,9 +1,12 @@
 package:
   name: efficient-sort
   dependencies:
+    - arrays
     - console
     - effect
+    - maybe
     - prelude
+    - st
   test:
     main: Test.Main
     dependencies:

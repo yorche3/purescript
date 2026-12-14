@@ -5,9 +5,12 @@
         "path": "./",
         "core": {
           "dependencies": [
+            "arrays",
             "console",
             "effect",
-            "prelude"
+            "maybe",
+            "prelude",
+            "st"
           ]
         },
         "test": {
