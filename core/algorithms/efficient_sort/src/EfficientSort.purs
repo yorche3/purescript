@@ -1,26 +1,8 @@
--- | Ordenamientos por comparación del módulo 08 (spec `08_Efficient_Sort.md`).
--- |
--- | Contrato: `Absent` es la entrada ausente y devuelve `Absent`; `Present []` es una
--- | secuencia vacía presente. Sin excepciones para validar las entradas.
--- |
--- | Adaptación declarada (V2 funcional, familia F5): las secuencias son `Array Int`
--- | inmutables, así que las cuatro operaciones devuelven un valor nuevo y nunca tocan la
--- | entrada.
--- |   * `quickSort`: tres grupos (menor, igual, mayor) con pivote central por índice; el
--- |     grupo igual no se ordena y conserva todas sus apariciones.
--- |   * `mergeSort`: división a la mitad y fusión estable con un buffer mutable local.
--- |   * `heapSort`: max-heap plano sobre un `STArray` local (acceso y escritura `O(1)`):
--- |     se copia la entrada una vez (`thaw`), se construye y se extrae sobre el buffer.
--- |   * `redBlackTreeSort`: LLRB 2-3 persistente; cada inserción reconstruye `O(log d)`
--- |     nodos y la emisión acumula en un `STArray` con `push` amortizado `O(1)`.
--- |
--- | Costes: quick `O(n log n)` promedio / `O(n^2)` peor con partición lineal por nivel;
--- | merge `O(n log n)` con buffer `O(n)`; heap `O(n log n)` con `O(1)` auxiliar sobre el
--- | buffer mutable y construcción bottom-up `O(n)`; árbol `O(n log(d + 1))` de
--- | construcción y `Theta(n)` de emisión.
--- |
--- | La superficie de prueba (`heapBuild`, `siftDown`, `rbEmpty`, `rbInsert`,
--- | `rbToSequence`, `rbRoot`) no es API de dominio adicional.
+-- Ordenamientos por comparación del módulo 08. El contrato y las cotas están en
+-- el README; aquí solo queda lo propio de PureScript: `Absent` es la ausencia y
+-- `Array Int` es inmutable, así que el heap trabaja sobre un `STArray` local con
+-- un `thaw` O(n) una vez por llamada.
+
 module EfficientSort
   ( SortSequence(..)
   , Color(..)
@@ -105,7 +87,7 @@ mergeArray arr
           mergeInto out left right
           pure out
 
--- | Fusiona `left` y `right` empujando en el buffer; la izquierda gana en igualdad.
+-- Fusiona `left` y `right` empujando en el buffer; la izquierda gana en igualdad.
 mergeInto :: forall h. STArray h Int -> Array Int -> Array Int -> ST h Unit
 mergeInto out left right = go 0 0
   where
@@ -131,7 +113,7 @@ mergeInto out left right = go 0 0
 
 -- ===== Heap Sort: max-heap plano sobre un buffer local =====
 
--- | Intercambia dos posiciones del buffer; los índices ya están validados.
+-- Intercambia dos posiciones del buffer; los índices ya están validados.
 swapST :: forall h. STArray h Int -> Int -> Int -> ST h Unit
 swapST st i j = do
   mi <- ArrayST.peek i st
@@ -143,7 +125,7 @@ swapST st i j = do
       pure unit
     _, _ -> pure unit
 
--- | Sift-down iterativo; requiere `0 <= root < n <= length` del buffer.
+-- Sift-down iterativo; requiere `0 <= root < n <= length` del buffer.
 siftLoop :: forall h. STArray h Int -> Int -> Int -> ST h Unit
 siftLoop st n root = go root
   where
@@ -170,7 +152,7 @@ siftLoop st n root = go root
               go target
           _, _ -> pure unit
 
--- | Construcción bottom-up en `O(n)`.
+-- Construcción bottom-up en `O(n)`.
 buildLoop :: forall h. STArray h Int -> Int -> ST h Unit
 buildLoop st n = go ((n / 2) - 1)
   where
@@ -180,7 +162,7 @@ buildLoop st n = go ((n / 2) - 1)
         siftLoop st n i
         go (i - 1)
 
--- | Extrae el máximo repetidamente hasta dejar el prefijo ordenado.
+-- Extrae el máximo repetidamente hasta dejar el prefijo ordenado.
 extractLoop :: forall h. STArray h Int -> Int -> ST h Unit
 extractLoop st last
   | last < 1 = pure unit
@@ -196,7 +178,7 @@ heapBuild (Present xs) = Present (ArrayST.run do
   buildLoop st (length xs)
   pure st)
 
--- | Una llamada inválida devuelve `Absent` sin tocar la secuencia.
+-- Una llamada inválida devuelve `Absent` sin tocar la secuencia.
 siftDown :: SortSequence -> Int -> Int -> SortSequence
 siftDown (Present xs) n root
   | n <= 0 || n > length xs || root < 0 || root >= n = Absent
@@ -239,7 +221,7 @@ opposite :: Color -> Color
 opposite Red = Black
 opposite Black = Red
 
--- | Rotación izquierda persistente: reconstruye dos nodos y transfiere el color.
+-- Rotación izquierda persistente: reconstruye dos nodos y transfiere el color.
 rotateLeft :: RedBlackNode -> RedBlackNode
 rotateLeft (RedBlackNode n) = case n.right of
   RedBlackNode r ->
@@ -260,7 +242,7 @@ rotateLeft (RedBlackNode n) = case n.right of
   Nil -> RedBlackNode n
 rotateLeft Nil = Nil
 
--- | Rotación derecha persistente: reconstruye dos nodos y transfiere el color.
+-- Rotación derecha persistente: reconstruye dos nodos y transfiere el color.
 rotateRight :: RedBlackNode -> RedBlackNode
 rotateRight (RedBlackNode n) = case n.left of
   RedBlackNode l ->
@@ -285,7 +267,7 @@ recolor :: RedBlackNode -> RedBlackNode
 recolor Nil = Nil
 recolor (RedBlackNode n) = RedBlackNode n { color = opposite n.color }
 
--- | Cambio de colores: el nodo y sus dos hijos rojos invierten su color.
+-- Cambio de colores: el nodo y sus dos hijos rojos invierten su color.
 flipColors :: RedBlackNode -> RedBlackNode
 flipColors (RedBlackNode n) =
   RedBlackNode n
@@ -299,7 +281,7 @@ blacken :: RedBlackNode -> RedBlackNode
 blacken Nil = Nil
 blacken (RedBlackNode n) = RedBlackNode n { color = Black }
 
--- | Las tres reglas locales en orden; puede devolver una raíz roja.
+-- Las tres reglas locales en orden; puede devolver una raíz roja.
 repair :: RedBlackNode -> RedBlackNode
 repair node =
   let
@@ -329,7 +311,7 @@ insertNode (RedBlackNode n) value =
         )
     )
 
--- | Emisión in-order: cada clave se empuja `count` veces; coste `Theta(n)`.
+-- Emisión in-order: cada clave se empuja `count` veces; coste `Theta(n)`.
 emitInOrder :: forall h. STArray h Int -> RedBlackNode -> ST h Unit
 emitInOrder out node = case node of
   Nil -> pure unit
@@ -348,7 +330,7 @@ pushCount out count key =
 rbEmpty :: RBTree
 rbEmpty = RBTree Nil
 
--- | Inserción completa: repara el camino recorrido y pinta la raíz de negro.
+-- Inserción completa: repara el camino recorrido y pinta la raíz de negro.
 rbInsert :: RBTree -> Int -> RBTree
 rbInsert (RBTree tree) value = RBTree (blacken (insertNode tree value))
 
